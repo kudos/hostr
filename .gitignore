@@ -1,14 +1,7 @@
 .envrc
 .DS_Store
-.sass-cache/
 node_modules
-jspm_packages
 .pnpm-store
-/coverage/
-npm-debug.log
-web/public/build
-web/public/styles/*.css
-web/public/styles/*.css.map
-*.gz
-minigun*.json
-test*.json
+dist
+*.sqlite
+*.sqlite.partial

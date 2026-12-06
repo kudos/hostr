@@ -26,9 +26,17 @@ export default [
       'no-underscore-dangle': 'off',
       'no-plusplus': ['error', { allowForLoopAfterthoughts: true }],
       'import/extensions': ['error', 'ignorePackages'],
+      // These are command-line tools: they loop, await in sequence and print.
+      'no-restricted-syntax': ['error', 'ForInStatement', 'LabeledStatement', 'WithStatement'],
+      'no-await-in-loop': 'off',
+      'no-console': 'off',
+      'import/prefer-default-export': 'off',
+      'import/no-extraneous-dependencies': ['error', {
+        devDependencies: ['eslint.config.js', 'tools/build.js', 'tools/test/**'],
+      }],
     },
   },
   {
-    ignores: ['web/public/**', 'node_modules/**', 'lib/ssh2-sftp-client.js', 'test/**'],
+    ignores: ['node_modules/**', 'dist/**', 'static/**'],
   },
 ];

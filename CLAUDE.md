@@ -2,105 +2,39 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Project Overview
+## Project overview
 
-Hostr is a file sharing platform. Backend uses Koa.js, frontend uses AngularJS 1.7.9 with Webpack, database is PostgreSQL via Sequelize ORM, with Redis for sessions/pub-sub/job queue.
+Hostr was a file sharing service. It has closed; this repo now holds only:
 
-## Development Commands
+- `static/`: the closure site. Plain HTML/CSS, uploaded as-is to the `hostr` RustFS bucket. Routing (Traefik IngressRoute and middlewares, the `hostr.co` hosts) lives in the homelab repo under `kubernetes/hostr-archive`.
+- `tools/`: the archive tool used to answer "please send me my files" emails until 31 December 2027.
 
-All development runs inside containers via Podman Compose (or Docker Compose):
+The old Hono/React application is in git history, tagged `pre-retirement`.
 
-```bash
-# Start services (app, postgres, redis, minio)
-make podman compose-up    # or: podman compose up -d
-
-# Initialize storage directories and database
-make init migrate
-
-# Build frontend (webpack + sass)
-make build
-
-# Watch frontend for changes during development
-make watch-frontend
-
-# Run tests (seeds test user, then runs mocha)
-make test
-
-# Tail application logs
-make logs
-
-# Shell into container
-make shell
-```
-
-### Running commands directly (inside container or locally)
+## Commands
 
 ```bash
-pnpm run lint              # ESLint (airbnb/base config)
-pnpm test                  # Seeds test DB + runs mocha
-pnpm run build             # Webpack + SASS
-pnpm run watch             # Watch JS + SASS
-pnpm run watch-server      # Nodemon
+make test           # node --test tools/test/*.test.js
+make lint           # eslint (airbnb-base)
+make tools          # bundle tools/*.js into dist/*.mjs with esbuild
+make deploy-tools   # copy dist/ to storage-01
+make archive ARGS="create someone@example.com --dry-run"
+make check SITE=https://hostr.co
+make images         # re-render static/gone.png and static/assets/images/og.png
 ```
 
-### Running a single test file
+pnpm runs through corepack (`corepack pnpm …`).
 
-```bash
-mocha test/api/file.spec.js
-```
+## How archives work
 
-## Architecture
+- `export-index.js` snapshots users and live, owned files from the production Postgres into a SQLite file (`node:sqlite`, no dependency). After go-live the database is gone and this index is the source of truth.
+- `archive.js` runs on storage-01 (via `tools/remote.sh`), which has the uploads at `/data/service-storage/hostr/uploads/<id[0]>/<id>_<name>` and the index, `s3.env` and bundled tools in `/data/service-storage/hostr/archive/`.
+- Zips are streamed with yazl straight into a multipart upload to the private `hostr-archives` bucket (`<token>/hostr-archive-<date>[-part-N-of-M].zip`). Nothing is staged on disk.
+- Links are SigV4 presigned for `objects.cremin.cloud/hostr-archives/<key>` (7 days, the maximum) and handed out as `https://download.hostr.co/archive/<key>`. Traefik rewrites the path and Host back before RustFS sees the request, so the signature holds. `download.hostr.co` bypasses the Bunny CDN, which ignores Range requests.
+- `lib/plan.js` holds the pure logic (entry names, part splitting, manifest, readme) and is what the tests cover.
 
-### Two-app structure mounted in `app.js`
+## Code style
 
-- **`api/`** — REST API mounted at `/api`, JSON responses, Basic/token auth, CORS enabled
-- **`web/`** — Server-rendered EJS views + AngularJS SPA, session-based auth, CSRF protection
-
-Both are Koa routers composed into the main Koa app in `app.js`. WebSocket routes also mount under `/api`.
-
-### Key directories
-
-- **`models/`** — Sequelize models (User, File, Activation, Reset, Remember, Login, Transaction, Malware). Uses paranoid (soft) deletes.
-- **`lib/`** — Shared backend utilities: `uploader.js` (file upload pipeline), `redis.js` (connection + middleware), `s3.js` (MinIO/S3 storage), `resize.js` (image thumbnails via jimp), `malware.js` (VirusTotal scanning)
-- **`web/public/src/`** — AngularJS frontend source, bundled by Webpack into `web/public/build/bundle.js`
-- **`web/views/`** — EJS server-rendered templates
-- **`test/`** — Mocha + Supertest tests organized as `api/`, `web/`, `unit/`
-
-### Request flow
-
-1. `app.js` sets up middleware: bodyparser → helmet → HTTPS redirect → session → redis → compression → static files
-2. API routes (`api/app.js`): CORS → error handler → auth middleware → route handlers
-3. Web routes (`web/app.js`): CSRF → views (EJS) → session auth → route handlers
-
-### File upload pipeline (`lib/uploader.js`)
-
-checkLimit → accept (Busboy stream, MD5, progress via Redis pub/sub) → processImage (detect type, generate 150x/970x thumbnails) → finalise → malwareScan
-
-### Real-time events
-
-Redis pub/sub on channels `/user/{userId}` and `/file/{fileId}`, relayed to clients via WebSockets (`koa-websocket`).
-
-### Authentication
-
-- **API**: Basic auth (email:password) or token auth (`:token` in Authorization header, token stored in Redis)
-- **Web**: Session-based via Redis store, remember-me cookie
-
-### Plan limits
-
-- Free: 20MB max file size, 15 daily uploads
-- Pro: 500MB max file size, unlimited uploads
-
-## Code Style
-
-- Native ES modules (`"type": "module"` in package.json, no Babel)
-- ESLint with airbnb-base: single quotes, no underscore dangle restriction, `++` allowed in for loops
-- ES module `import/export` syntax runs natively on Node 22+
-- Use `import.meta.dirname` instead of `__dirname`
-
-## Environment Configuration
-
-See `.envrc.example`. Key variables: `DATABASE_URL`, `REDIS_URL`, `WEB_BASE_URL`, `API_BASE_URL`, `UPLOAD_STORAGE_PATH`, `COOKIE_KEY`, `AWS_*` (S3/MinIO), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `STRIPE_*`, `VIRUSTOTAL_KEY`.
-
-## Custom Error Codes
-
-API errors use custom codes: 601 (file too large), 602 (daily limit), 603 (not activated), 604 (not found), 606 (invalid token), 607 (incorrect login), 608 (too many attempts).
+- Native ES modules, Node 24+.
+- ESLint airbnb-base, with `for…of`, `await` in loops and `console` allowed because these are CLI tools.
+- UI work on `static/` follows the ui-smells skill: the existing brand palette (`#0d0d1a`, the cloud masthead, Lato 300, teal `#3aa898`), plain literal copy, no decoration that doesn't carry meaning.
