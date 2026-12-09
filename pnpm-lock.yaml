@@ -298,10 +298,10 @@ importers:
         version: 0.2.7
       webpack:
         specifier: ^5.106.2
-        version: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.2)
+        version: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.3)
       webpack-cli:
         specifier: ^7.0.2
-        version: 7.3.2(js-yaml@5.4.1)(json5@2.2.3)(webpack@5.113.0)
+        version: 7.3.3(js-yaml@5.4.1)(json5@2.2.3)(webpack@5.113.0)
 
 packages:
 
@@ -3337,8 +3337,8 @@ packages:
     resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
     engines: {node: '>= 8'}
 
-  webpack-cli@7.3.2:
-    resolution: {integrity: sha512-YHSjpICQcu4cWsz0KsQVDrXuCYPs2O4r7TqY3tIZEiriAzaYKm9C9Lm87BRTmnR9m5wX8C1ivnGz/b3P+LKPzw==}
+  webpack-cli@7.3.3:
+    resolution: {integrity: sha512-oAceugsrptqM8+nPAfIh0MNBAbdm16PnH/+cOoLn1i9LZZU7jztYiqpcQm+ixlM/8lNCNtUPRdg9hYgLdwklsw==}
     engines: {node: '>=20.9.0'}
     hasBin: true
     peerDependencies:
@@ -5393,7 +5393,7 @@ snapshots:
       esbuild: 0.28.1
       get-tsconfig: 4.14.0
       loader-utils: 2.0.4
-      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.2)
+      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.3)
       webpack-sources: 3.5.0
 
   esbuild@0.28.1:
@@ -6098,7 +6098,7 @@ snapshots:
       jest-worker: 27.5.1
       schema-utils: 4.8.5(webpack@5.113.0)
       terser: 5.51.2
-      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.2)
+      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.3)
     optionalDependencies:
       esbuild: 0.28.1
 
@@ -6494,7 +6494,7 @@ snapshots:
       ajv-formats: 3.0.1
       ajv-keywords: 5.1.0(ajv@8.20.0)
     optionalDependencies:
-      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.2)
+      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.3)
 
   semver@6.3.1: {}
 
@@ -6856,14 +6856,14 @@ snapshots:
 
   web-streams-polyfill@3.3.3: {}
 
-  webpack-cli@7.3.2(js-yaml@5.4.1)(json5@2.2.3)(webpack@5.113.0):
+  webpack-cli@7.3.3(js-yaml@5.4.1)(json5@2.2.3)(webpack@5.113.0):
     dependencies:
       '@discoveryjs/json-ext': 1.1.0
       commander: 14.0.3
       envinfo: 7.21.0
       interpret: 3.1.1
       rechoir: 1.0.0
-      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.2)
+      webpack: 5.113.0(esbuild@0.28.1)(webpack-cli@7.3.3)
       webpack-merge: 6.0.1
     optionalDependencies:
       js-yaml: 5.4.1
@@ -6879,7 +6879,7 @@ snapshots:
 
   webpack-sources@3.7.1: {}
 
-  webpack@5.113.0(esbuild@0.28.1)(webpack-cli@7.3.2):
+  webpack@5.113.0(esbuild@0.28.1)(webpack-cli@7.3.3):
     dependencies:
       '@types/estree': 1.0.9
       '@types/json-schema': 7.0.15
@@ -6898,7 +6898,7 @@ snapshots:
       watchpack: 2.6.4
       webpack-sources: 3.7.1
     optionalDependencies:
-      webpack-cli: 7.3.2(js-yaml@5.4.1)(json5@2.2.3)(webpack@5.113.0)
+      webpack-cli: 7.3.3(js-yaml@5.4.1)(json5@2.2.3)(webpack@5.113.0)
     transitivePeerDependencies:
       - '@minify-html/node'
       - '@napi-rs/image'
