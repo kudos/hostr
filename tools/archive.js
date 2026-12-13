@@ -1,17 +1,11 @@
 #!/usr/bin/env node
 // Build and hand out archives of a user's uploads. See README.md.
-import fs from 'node:fs';
-import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
+import { openIndex, exportedAt } from './lib/index-db.js';
+import { formatBytes, parseSize, linksEmail } from './lib/plan.js';
+import { resolveUser, planArchive, buildArchive } from './lib/build.js';
 import {
-  openIndex, findUsers, filesForUser, exportedAt,
-} from './lib/index-db.js';
-import {
-  diskPath, entryName, splitParts, zipFilename, manifestCsv, readme, formatBytes, parseSize, plural,
-} from './lib/plan.js';
-import { zipPart } from './lib/zip.js';
-import {
-  storeFromEnv, upload, publicUrl, listObjects, head, deleteKeys, LINK_TTL_SECONDS,
+  storeFromEnv, listObjects, head, deleteKeys, LINK_TTL_SECONDS,
 } from './lib/store.js';
 
 const USAGE = `usage:
@@ -38,44 +32,20 @@ function requireEnv(name) {
 }
 
 function pickUser(db, email, values) {
-  const users = findUsers(db, email);
-  if (!users.length) fail(`No account found for ${email}.`);
-  if (values['user-id']) {
-    const user = users.find((u) => String(u.id) === values['user-id']);
-    if (!user) fail(`User ${values['user-id']} does not have the email ${email}.`);
-    return user;
-  }
-  const live = users.filter((u) => !u.deletedAt);
-  if (live.length === 1) return live[0];
+  const { user, problem, users } = resolveUser(db, email, {
+    userId: values['user-id'], includeDeleted: values['include-deleted-account'],
+  });
+  if (user) return user;
   const describe = users.map((u) => `  id ${u.id}${u.deletedAt ? ` (deleted ${u.deletedAt.slice(0, 10)})` : ''}`).join('\n');
-  if (!live.length) {
-    if (!values['include-deleted-account']) {
-      fail(`The account for ${email} was deleted by its owner:\n${describe}\nPass --include-deleted-account to archive it anyway.`);
-    }
-    if (users.length === 1) return users[0];
+  if (problem === 'none') {
+    return fail(values['user-id']
+      ? `User ${values['user-id']} does not have the email ${email}.`
+      : `No account found for ${email}.`);
+  }
+  if (problem === 'deleted') {
+    return fail(`The account for ${email} was deleted by its owner:\n${describe}\nPass --include-deleted-account to archive it anyway.`);
   }
   return fail(`More than one account matches ${email}:\n${describe}\nChoose one with --user-id.`);
-}
-
-// Check every file against the disk and decide whether it goes in the zip.
-function survey(root, files, includeMalware) {
-  const included = [];
-  const skipped = [];
-  for (const file of files) {
-    let stat;
-    try {
-      stat = fs.statSync(diskPath(root, file));
-    } catch {
-      skipped.push({ file, status: 'skipped: missing from storage' });
-      continue; // eslint-disable-line no-continue
-    }
-    if (file.malwarePositives > 0 && !includeMalware) {
-      skipped.push({ file, status: 'skipped: flagged as malware by VirusTotal' });
-    } else {
-      included.push({ ...file, size: stat.size });
-    }
-  }
-  return { included, skipped };
 }
 
 async function create(email, values) {
@@ -85,10 +55,12 @@ async function create(email, values) {
   const maxSize = parseSize(values['max-size']);
 
   const user = pickUser(db, email, values);
-  const files = filesForUser(db, user.id);
-  const { included, skipped } = survey(root, files, values['include-malware']);
-  const total = included.reduce((sum, f) => sum + f.size, 0);
-  const parts = splitParts(included, partSize);
+  const plan = planArchive({
+    db, root, user, partSize, includeMalware: values['include-malware'],
+  });
+  const {
+    files, included, skipped, total, parts,
+  } = plan;
 
   console.log(`Account ${user.id} <${user.email}> (index exported ${exportedAt(db) || 'unknown'})`);
   console.log(`  ${files.length} files, ${included.length} to include (${formatBytes(total)}), ${skipped.length} skipped`);
@@ -101,66 +73,27 @@ async function create(email, values) {
     fail(`That is more than --max-size ${formatBytes(maxSize)}. Check there is room in RustFS, then raise --max-size.`);
   }
 
-  const store = storeFromEnv();
-  const token = randomBytes(16).toString('hex');
-  const created = new Date();
-  const names = parts.map((_, i) => zipFilename(created, i + 1, parts.length));
+  const archive = await buildArchive({
+    store: storeFromEnv(),
+    root,
+    plan,
+    onProgress: (i, name, loaded, partBytes) => {
+      const pct = Math.min(100, Math.round((loaded / Math.max(partBytes, 1)) * 100));
+      process.stdout.write(`\r  uploading ${name}: ${formatBytes(loaded)} (~${pct}%)   `);
+    },
+  });
+  process.stdout.write('\n');
 
-  const rows = [
-    ...parts.flatMap((part, i) => part.map((file) => ({
-      file, zipFile: names[i], pathInZip: entryName(file), status: 'included',
-    }))),
-    ...skipped,
-  ].sort((a, b) => a.file.createdAt.localeCompare(b.file.createdAt));
-  const manifest = manifestCsv(rows);
-
-  const urls = [];
-  for (let i = 0; i < parts.length; i++) {
-    const key = `${token}/${names[i]}`;
-    const partBytes = parts[i].reduce((sum, f) => sum + f.size, 0);
-    const body = zipPart({
-      root,
-      files: parts[i],
-      manifest,
-      created,
-      readmeText: readme({
-        email: user.email,
-        created,
-        partNumber: i + 1,
-        partCount: parts.length,
-        included: included.length,
-        skipped: skipped.length,
-      }),
-    });
-    await upload(store, key, body, {
-      filename: names[i],
-      metadata: {
-        email: user.email, 'user-id': String(user.id), part: `${i + 1}/${parts.length}`,
-      },
-      onProgress: ({ loaded }) => {
-        const pct = Math.min(100, Math.round((loaded / Math.max(partBytes, 1)) * 100));
-        process.stdout.write(`\r  uploading ${names[i]}: ${formatBytes(loaded)} (~${pct}%)   `);
-      },
-    });
-    process.stdout.write('\n');
-    urls.push(await publicUrl(store, key));
-  }
-
-  const expires = new Date(created.getTime() + LINK_TTL_SECONDS * 1000);
-  const expiresText = expires.toUTCString().replace(/ \d\d:\d\d:\d\d GMT$/, '');
-  console.log(`\nToken ${token}; links expire ${expires.toISOString()}.`);
+  console.log(`\nToken ${archive.token}; links expire ${archive.expires.toISOString()}.`);
   console.log(`Send only to ${user.email}. Reply:\n`);
   console.log('-----');
-  console.log('Hi,\n');
-  console.log(parts.length === 1
-    ? `Here's an archive of the ${plural(included.length, 'file')} on your Hostr account (${formatBytes(total)}):`
-    : `Here's an archive of the ${plural(included.length, 'file')} on your Hostr account (${formatBytes(total)}). It's split into ${parts.length} zip files; download each one:`);
-  console.log(`\n${urls.join('\n\n')}\n`);
-  console.log(`The link${urls.length > 1 ? 's work' : ' works'} until ${expiresText}. Inside, manifest.csv lists every file and the hostr.co link it was shared at.`);
-  if (skipped.length) {
-    console.log(`${plural(skipped.length, 'file')} couldn't be included (the manifest says why for each). Most often that's because the file was lost from storage years ago.`);
-  }
-  console.log('\nThanks for using Hostr.');
+  process.stdout.write(linksEmail({
+    included: included.length,
+    total,
+    urls: archive.urls,
+    expires: archive.expires,
+    skipped: skipped.length,
+  }));
   console.log('-----');
 }
 

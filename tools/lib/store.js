@@ -4,11 +4,14 @@
 // the request, so the signature still matches.
 import {
   S3Client, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, DeleteObjectsCommand,
+  ListMultipartUploadsCommand, AbortMultipartUploadCommand,
 } from '@aws-sdk/client-s3';
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 export const LINK_TTL_SECONDS = 7 * 24 * 60 * 60; // SigV4's maximum.
+// The bucket's lifecycle rule deletes archives this long after they're made.
+export const OBJECT_LIFETIME_SECONDS = 8 * 24 * 60 * 60;
 
 export function storeFromEnv(env = process.env) {
   const required = ['S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'];
@@ -59,23 +62,23 @@ export async function upload(store, key, body, { filename, metadata, onProgress 
   return job.done();
 }
 
-export async function publicUrl(store, key) {
+export async function publicUrl(store, key, expiresIn = LINK_TTL_SECONDS) {
   const signed = await getSignedUrl(
     store.signer,
     new GetObjectCommand({ Bucket: store.bucket, Key: key }),
-    { expiresIn: LINK_TTL_SECONDS },
+    { expiresIn },
   );
   const prefix = `${store.signingEndpoint}/${store.bucket}/`;
   if (!signed.startsWith(prefix)) throw new Error(`Unexpected presigned URL: ${signed}`);
   return `${store.publicBase}/${signed.slice(prefix.length)}`;
 }
 
-export async function listObjects(store) {
+export async function listObjects(store, Prefix = undefined) {
   const objects = [];
   let ContinuationToken;
   do {
     const page = await store.client.send(new ListObjectsV2Command({
-      Bucket: store.bucket, ContinuationToken,
+      Bucket: store.bucket, Prefix, ContinuationToken,
     }));
     objects.push(...(page.Contents || []));
     ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
@@ -94,4 +97,18 @@ export async function deleteKeys(store, keys) {
       Delete: { Objects: keys.slice(i, i + 1000).map((Key) => ({ Key })) },
     }));
   }
+}
+
+// Remove everything under a prefix, including multipart uploads that were
+// interrupted (e.g. by a restart mid-build), which the lifecycle rule can't see.
+export async function removePrefix(store, prefix) {
+  const uploads = await store.client.send(new ListMultipartUploadsCommand({
+    Bucket: store.bucket, Prefix: prefix,
+  }));
+  for (const { Key, UploadId } of uploads.Uploads || []) {
+    await store.client.send(new AbortMultipartUploadCommand({
+      Bucket: store.bucket, Key, UploadId,
+    }));
+  }
+  await deleteKeys(store, (await listObjects(store, prefix)).map((o) => o.Key));
 }

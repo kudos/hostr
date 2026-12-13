@@ -141,3 +141,34 @@ export function parseSize(text) {
   }[(match[2] || 'b').toLowerCase()];
   return Number(match[1]) * multiplier;
 }
+
+// "13 December 2026", in UTC.
+export function formatDate(date) {
+  return date.toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
+// The body of the email that hands over an archive. Used by archive.js (which
+// prints it to paste into a reply) and the request service (which sends it).
+export function linksEmail({
+  included, total, urls, expires, skipped,
+}) {
+  const files = `${plural(included, 'file')} on your Hostr account (${formatBytes(total)})`;
+  const lines = [
+    'Hi,',
+    '',
+    urls.length === 1
+      ? `Here's an archive of the ${files}:`
+      : `Here's an archive of the ${files}. It's split into ${urls.length} zip files; download each one:`,
+    '',
+    urls.join('\n\n'),
+    '',
+    `The link${urls.length > 1 ? 's work' : ' works'} until ${formatDate(expires)}. Inside, manifest.csv lists every file and the hostr.co link it was shared at.`,
+  ];
+  if (skipped) {
+    lines.push(`${plural(skipped, 'file')} couldn't be included (the manifest says why for each). Most often that's because the file was lost from storage years ago.`);
+  }
+  lines.push('', 'Thanks for using Hostr.');
+  return `${lines.join('\n')}\n`;
+}

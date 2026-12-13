@@ -3,7 +3,7 @@
 import { build } from 'esbuild';
 
 await build({
-  entryPoints: ['tools/archive.js', 'tools/export-index.js'],
+  entryPoints: ['tools/archive.js', 'tools/export-index.js', 'tools/request-service.js'],
   outdir: 'dist',
   outExtension: { '.js': '.mjs' },
   bundle: true,
