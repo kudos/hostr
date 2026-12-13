@@ -21,7 +21,10 @@ make deploy-tools   # copy dist/ to storage-01
 make archive ARGS="create someone@example.com --dry-run"
 make check SITE=https://hostr.co
 make images         # re-render static/gone.png and static/assets/images/og.png
+make go-live STEP=preflight|cutover|merge|teardown
 ```
+
+`make` isn't installed on every machine; each target is a one-line wrapper for a script in `tools/` or a `corepack pnpm` script, which can be run directly.
 
 pnpm runs through corepack (`corepack pnpm …`).
 
@@ -31,6 +34,7 @@ pnpm runs through corepack (`corepack pnpm …`).
 - `archive.js` runs on storage-01 (via `tools/remote.sh`), which has the uploads at `/data/service-storage/hostr/uploads/<id[0]>/<id>_<name>` and the index, `s3.env` and bundled tools in `/data/service-storage/hostr/archive/`.
 - Zips are streamed with yazl straight into a multipart upload to the private `hostr-archives` bucket (`<token>/hostr-archive-<date>[-part-N-of-M].zip`). Nothing is staged on disk.
 - Links are SigV4 presigned for `objects.cremin.cloud/hostr-archives/<key>` (7 days, the maximum) and handed out as `https://download.hostr.co/archive/<key>`. Traefik rewrites the path and Host back before RustFS sees the request, so the signature holds. `download.hostr.co` bypasses the Bunny CDN, which ignores Range requests.
+- Credentials: the `hostr-archiver` RustFS user (the `hostr-archives` bucket only) is in Bitwarden Secrets Manager, synced to the `hostr-archive-secrets` Secret in the `hostr-archive` namespace; read it with `kubectl`. storage-01's `s3.env` is a copy (`tools/sync-credentials.sh`). The root key, used for site uploads through `tools/rfs.sh`, is in `rustfs-secrets` in the `rustfs` namespace.
 - `lib/plan.js` holds the pure logic (entry names, part splitting, manifest, readme) and is what the tests cover.
 
 ## Code style

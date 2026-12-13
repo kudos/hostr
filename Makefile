@@ -11,8 +11,6 @@ help:
 ARCHIVE_HOST ?= admin@storage-01.balally.cloud
 ARCHIVE_DIR ?= /data/service-storage/hostr/archive
 SITE ?= https://hostr.co
-MC ?= mc
-RFS ?= rfs
 
 .PHONY: install
 install: ## Install dependencies
@@ -40,7 +38,7 @@ images: ## Render static/gone.png and the social preview image
 
 .PHONY: deploy-site
 deploy-site: ## Upload static/ to the hostr RustFS bucket
-	$(MC) mirror --overwrite --remove static $(RFS)/hostr
+	tools/rfs.sh sync --checksum static rfs:hostr
 
 .PHONY: check
 check: ## Check every route of the live site (SITE=https://archive.hostr.co to test)
@@ -53,3 +51,15 @@ export-index: tools ## Snapshot users/files from production Postgres to storage-
 .PHONY: archive
 archive: ## Run the archive tool on storage-01, e.g. make archive ARGS="create someone@example.com"
 	tools/remote.sh $(ARGS)
+
+.PHONY: store-credentials
+store-credentials: ## One-time: copy the hostr-archiver credentials into Bitwarden and the cluster
+	tools/store-credentials.sh
+
+.PHONY: sync-credentials
+sync-credentials: ## Rewrite s3.env on storage-01 from the cluster Secret
+	tools/sync-credentials.sh
+
+.PHONY: go-live
+go-live: ## Go-live steps, run in order: STEP=preflight|cutover|merge|teardown
+	tools/go-live.sh $(STEP)

@@ -39,13 +39,38 @@ make archive ARGS=prune                # delete expired ones (a lifecycle rule a
 
 `make archive` runs the bundled tool on storage-01 over SSH, where the uploads and RustFS are; `make deploy-tools` updates it there. It reads the RustFS credentials for the `hostr-archiver` user from `s3.env` in the archive directory.
 
+### Credentials
+
+The `hostr-archiver` RustFS user can only read and write the `hostr-archives` bucket. Its keys live in Bitwarden Secrets Manager as `hostr-archive-secrets/S3_ACCESS_KEY_ID` and `hostr-archive-secrets/S3_SECRET_ACCESS_KEY`. The sm-operator syncs them into the `hostr-archive-secrets` Secret in the `hostr-archive` namespace:
+
+```
+make store-credentials   # one-time: s3.env -> Bitwarden -> cluster Secret (asks for a bws token)
+make sync-credentials    # after changing them in Bitwarden: cluster Secret -> s3.env
+```
+
+`make deploy-site` uses the RustFS root key, read from the cluster when it runs.
+
 ## The site
 
 ```
-make deploy-site                           # upload static/ (needs an mc alias `rfs`)
+make deploy-site                           # upload static/ (over the VPN)
 make check SITE=https://archive.hostr.co   # check every route
 make images                                # re-render gone.png and og.png
 ```
+
+## Go-live
+
+`tools/go-live.sh` runs the switch from the old app, one step at a time:
+
+```
+make go-live STEP=preflight   # read-only checks, including every route on archive.hostr.co
+make go-live STEP=cutover     # hostr.co, www, api -> closure site; stop uploads; purge Bunny;
+                              # export the final index and pg_dump; check hostr.co
+make go-live STEP=merge       # merge the retirement PR
+make go-live STEP=teardown    # remove the old app and delete the hostr namespace
+```
+
+Cutover and teardown ask for confirmation. homelab changes are pushed to its main branch from a temporary worktree, so a local homelab checkout isn't touched.
 
 ## Licence
 
