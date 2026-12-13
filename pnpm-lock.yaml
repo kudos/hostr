@@ -195,7 +195,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.0.2
-        version: 2.1.11(hono@5.0.1)
+        version: 2.1.11(hono@5.0.2)
       '@opentelemetry/api':
         specifier: ^1.9.1
         version: 1.10.0
@@ -216,7 +216,7 @@ importers:
         version: 4.0.7
       hono:
         specifier: ^5.0.0
-        version: 5.0.1
+        version: 5.0.2
       image-size:
         specifier: ^2.0.2
         version: 2.3.0
@@ -2270,8 +2270,8 @@ packages:
     resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}
     engines: {node: '>= 0.4'}
 
-  hono@5.0.1:
-    resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
+  hono@5.0.2:
+    resolution: {integrity: sha512-vaAqPgcBs82Oe037YZbFX8gzufCZ6iUQWuRRbAdOI1Gw2CWXaJ0Ytdi0BAFyiKfMn6t7HimkOWtpldE9ne547w==}
     engines: {node: '>=22.12.0'}
 
   hookified@1.15.1:
@@ -3630,9 +3630,9 @@ snapshots:
       protobufjs: 7.5.9
       yargs: 17.7.3
 
-  '@hono/node-server@2.1.11(hono@5.0.1)':
+  '@hono/node-server@2.1.11(hono@5.0.2)':
     dependencies:
-      hono: 5.0.1
+      hono: 5.0.2
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -5763,7 +5763,7 @@ snapshots:
     dependencies:
       function-bind: 1.1.2
 
-  hono@5.0.1: {}
+  hono@5.0.2: {}
 
   hookified@1.15.1: {}
 
