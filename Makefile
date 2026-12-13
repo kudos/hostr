@@ -3,43 +3,63 @@
 help:
 	@echo
 	@echo "Commands:"
-	@grep -E -h '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-30s\033[0m %s\n", $$1, $$2}'
+	@grep -E -h '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-16s\033[0m %s\n", $$1, $$2}'
 	@echo
 	@echo "See README.md"
 	@echo
 
-.PHONY: build
-build: ## Run `pnpm run build`
-	podman compose run --rm app pnpm run build
-
-.PHONY: test
-test: ## Run tests
-	podman compose run --rm app pnpm test
-
-.PHONY: logs
-logs: ## Tail the app and worker logs
-	podman compose logs -f app worker
-
-.PHONY: migrate
-migrate: ## Migrate database schema
-	podman compose run --rm app pnpm run initdb
-
-.PHONY: init
-init: ## Migrate database schema
-	podman compose run --rm app pnpm run init
-
-.PHONY: watch-frontend
-watch-frontend: ## Build and watch for changes
-	podman compose run --rm app pnpm run watch
-
-.PHONY: podman compose-up
-podman compose-up: ## Start (and create) docker containers
-	podman compose up -d
+ARCHIVE_HOST ?= admin@storage-01.balally.cloud
+ARCHIVE_DIR ?= /data/service-storage/hostr/archive
+SITE ?= https://hostr.co
 
 .PHONY: install
 install: ## Install dependencies
-	podman compose run --rm app pnpm install
+	corepack pnpm install
 
-.PHONY: shell
-shell: ## Run shell
-	podman compose run --rm app sh
+.PHONY: test
+test: ## Run the archive tool tests
+	corepack pnpm test
+
+.PHONY: lint
+lint: ## Lint the tools
+	corepack pnpm run lint
+
+.PHONY: tools
+tools: ## Bundle the tools into dist/
+	corepack pnpm run build-tools
+
+.PHONY: deploy-tools
+deploy-tools: tools ## Copy the bundled tools to storage-01
+	scp dist/archive.mjs dist/export-index.mjs dist/request-service.mjs $(ARCHIVE_HOST):$(ARCHIVE_DIR)/
+
+.PHONY: images
+images: ## Render static/gone.png and the social preview image
+	nix shell nixpkgs#chromium nixpkgs#pngquant -c tools/images/render.sh
+
+.PHONY: deploy-site
+deploy-site: ## Upload static/ to the hostr RustFS bucket
+	tools/rfs.sh sync --checksum static rfs:hostr
+
+.PHONY: check
+check: ## Check every route of the live site (SITE=https://archive.hostr.co to test)
+	tools/check-site.sh $(SITE)
+
+.PHONY: export-index
+export-index: tools ## Snapshot users/files from production Postgres to storage-01
+	tools/export-index.sh
+
+.PHONY: archive
+archive: ## Run the archive tool on storage-01, e.g. make archive ARGS="create someone@example.com"
+	tools/remote.sh $(ARGS)
+
+.PHONY: store-credentials
+store-credentials: ## One-time: copy the hostr-archiver credentials into Bitwarden and the cluster
+	tools/store-credentials.sh
+
+.PHONY: sync-credentials
+sync-credentials: ## Rewrite s3.env on storage-01 from the cluster Secret
+	tools/sync-credentials.sh
+
+.PHONY: go-live
+go-live: ## Go-live steps, run in order: STEP=preflight|cutover|merge|teardown
+	tools/go-live.sh $(STEP)
