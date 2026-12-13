@@ -4,7 +4,7 @@
 
 Hostr has closed. Thanks to everyone who used it over the years.
 
-Hostr started over ten years ago as a project to learn web development. It saw over 100,000 signups and served over 2 billion file downloads. Uploads have stopped and shared links no longer work. Account holders can request a copy of their files by emailing support@hostr.co until 31 December 2027.
+Hostr started over ten years ago as a project to learn web development. It saw over 100,000 signups and served over 2 billion file downloads. Uploads have stopped and shared links no longer work. Account holders can request a copy of their files by emailing archives@hostr.co until 31 December 2027.
 
 The application's code is still in the git history; the last version is tagged `pre-retirement`.
 
@@ -17,12 +17,32 @@ The application's code is still in the git history; the last version is tagged `
   - `api-404.json`: returned for `/api/*`, for the old desktop apps.
 - **`tools/`**: building archives for people who ask for their files.
   - `export-index.js`: snapshots the users and files tables into a SQLite index, so the database can go.
-  - `archive.js`: builds a user's zip(s) straight into the private `hostr-archives` bucket and prints a reply with seven-day download links.
+  - `request-service.js`: answers mail to archives@hostr.co (below).
+  - `archive.js`: builds a user's zip(s) straight into the private `hostr-archives` bucket and prints a reply with seven-day download links, for requests handled by hand.
   - `images/`: HTML sources for `gone.png` and the social preview image.
 
-## Handling an archive request
+## Archive requests
 
-Only send a link to the email address on the account, even if the request comes from somewhere else.
+Requests are answered automatically by `tools/request-service.js`, which runs in the `hostr-archive` namespace on storage-01 and watches the archives@hostr.co Fastmail account over IMAP IDLE:
+
+1. Someone emails archives@hostr.co. If the address has an account, the service sends a confirmation to that address asking them to reply. If it doesn't, it says so, once.
+2. Replying confirms the request. The reply is matched by the `archives+<token>@hostr.co` address the confirmation came from, or by the confirmation's Message-ID, both of which only the account's owner received.
+3. The service builds the archive in the background, sends a "being made" email if it takes more than two minutes, then sends the links on the same thread. If the account had an archive in the last few days it re-sends links to that one instead.
+
+Links and confirmations only ever go to the address on the account. Out-of-office replies, bounces and list mail are ignored, and no address gets more than three unprompted emails a day. Anything else goes to support@hostr.co with the original email attached, and the person is told someone will reply:
+
+- deleted accounts, and addresses on more than one account;
+- archives over 250 GB, or accounts with no files left on disk;
+- failed builds;
+- replies to a finished request, or to a "no account" email.
+
+support@ also gets a summary each morning of any activity. From 1 January 2028 every request gets a reply saying archives have closed. State (handled messages, requests, sent emails) is in `requests.sqlite` next to the index. Logs use request ids, not addresses.
+
+To pause it, set `PAUSED=true` on the Deployment; mail is left unread until it's unpaused. `make deploy-tools` copies a new build to storage-01; then `kubectl -n hostr-archive rollout restart deployment/request-service`.
+
+### By hand
+
+Escalations are handled with the same build code, over SSH. Only send a link to the email address on the account, even if the request comes from somewhere else.
 
 ```
 make archive ARGS="create someone@example.com --dry-run"   # what would be included
@@ -41,7 +61,12 @@ make archive ARGS=prune                # delete expired ones (a lifecycle rule a
 
 ### Credentials
 
-The `hostr-archiver` RustFS user can only read and write the `hostr-archives` bucket. Its keys live in Bitwarden Secrets Manager as `hostr-archive-secrets/S3_ACCESS_KEY_ID` and `hostr-archive-secrets/S3_SECRET_ACCESS_KEY`. The sm-operator syncs them into the `hostr-archive-secrets` Secret in the `hostr-archive` namespace:
+Bitwarden Secrets Manager holds them as `hostr-archive-secrets/<KEY>`, and the sm-operator syncs them into the `hostr-archive-secrets` Secret in the `hostr-archive` namespace:
+
+- `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: the `hostr-archiver` RustFS user, which can only read and write the `hostr-archives` bucket.
+- `MAIL_USERNAME`, `MAIL_PASSWORD`: an IMAP/SMTP app password for the separate archives@hostr.co Fastmail account.
+
+The S3 keys also live in `s3.env` on storage-01, for `make archive`:
 
 ```
 make store-credentials   # one-time: s3.env -> Bitwarden -> cluster Secret (asks for a bws token)

@@ -30,7 +30,7 @@ tools: ## Bundle the tools into dist/
 
 .PHONY: deploy-tools
 deploy-tools: tools ## Copy the bundled tools to storage-01
-	scp dist/archive.mjs dist/export-index.mjs $(ARCHIVE_HOST):$(ARCHIVE_DIR)/
+	scp dist/archive.mjs dist/export-index.mjs dist/request-service.mjs $(ARCHIVE_HOST):$(ARCHIVE_DIR)/
 
 .PHONY: images
 images: ## Render static/gone.png and the social preview image

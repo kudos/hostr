@@ -35,7 +35,9 @@ pnpm runs through corepack (`corepack pnpm …`).
 - Zips are streamed with yazl straight into a multipart upload to the private `hostr-archives` bucket (`<token>/hostr-archive-<date>[-part-N-of-M].zip`). Nothing is staged on disk.
 - Links are SigV4 presigned for `objects.cremin.cloud/hostr-archives/<key>` (7 days, the maximum) and handed out as `https://download.hostr.co/archive/<key>`. Traefik rewrites the path and Host back before RustFS sees the request, so the signature holds. `download.hostr.co` bypasses the Bunny CDN, which ignores Range requests.
 - Credentials: the `hostr-archiver` RustFS user (the `hostr-archives` bucket only) is in Bitwarden Secrets Manager, synced to the `hostr-archive-secrets` Secret in the `hostr-archive` namespace; read it with `kubectl`. storage-01's `s3.env` is a copy (`tools/sync-credentials.sh`). The root key, used for site uploads through `tools/rfs.sh`, is in `rustfs-secrets` in the `rustfs` namespace.
-- `lib/plan.js` holds the pure logic (entry names, part splitting, manifest, readme) and is what the tests cover.
+- `request-service.js` answers archives@hostr.co automatically (IMAP IDLE in, SMTP out, one archive built at a time). `lib/requests.js` holds its decisions with the mailbox, SMTP, index and RustFS injected, `lib/mail.js` the header parsing and email wording, `lib/requests-db.js` its SQLite state. The invariant: links and confirmations only go to the address on the account; a request is confirmed only by a reply carrying its token. It runs as a Deployment in homelab `kubernetes/hostr-archive`, on storage-01, from the bundle `make deploy-tools` copies there (no image build).
+- `lib/build.js` is the archive build shared by the CLI and the service.
+- `lib/plan.js` holds the pure logic (entry names, part splitting, manifest, readme, the links email).
 
 ## Code style
 
