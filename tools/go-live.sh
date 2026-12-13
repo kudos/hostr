@@ -25,8 +25,13 @@ HOSTS=(hostr.co www.hostr.co api.hostr.co)
 step() { printf '\n== %s\n' "$*"; }
 die() { echo "error: $*" >&2; exit 1; }
 
-confirm() { # <word the user must type>
+confirm() { # <word the user must type>, or set CONFIRM=<word> to run unattended
   local answer
+  if [[ -n "${CONFIRM:-}" ]]; then
+    [[ "$CONFIRM" == "$1" ]] || die "CONFIRM must be '$1'"
+    echo "Confirmed with CONFIRM=$1"
+    return
+  fi
   read -rp "Type '$1' to continue: " answer
   [[ "$answer" == "$1" ]] || die 'cancelled'
 }
