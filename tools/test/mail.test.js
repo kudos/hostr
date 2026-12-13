@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseHeaders, header, confirmToken, isOwnAddress, plusAddress, referencedIds, ignoreReason,
-  replySubject, resendSeconds, addressesIn,
+  replySubject, resendSeconds, addressesIn, crlf,
 } from '../lib/mail.js';
 
 const own = 'archives@hostr.co';
@@ -70,4 +70,9 @@ test('resendSeconds keeps re-sent links inside the archive\'s lifetime', () => {
   assert.equal(resendSeconds(created, created), 7 * day);
   // Six and a half days old: only a day left before the half-day margin. Build again.
   assert.equal(resendSeconds(created, new Date('2026-12-07T13:00:00Z')), null);
+});
+
+test('crlf ends every line with CRLF without touching 8-bit bytes', () => {
+  const raw = Buffer.concat([Buffer.from('A: 1\nB: 2\r\n\nbody\n'), Buffer.from([0xe9, 0x0a])]);
+  assert.deepEqual(crlf(raw), Buffer.concat([Buffer.from('A: 1\r\nB: 2\r\n\r\nbody\r\n'), Buffer.from([0xe9, 0x0d, 0x0a])]));
 });

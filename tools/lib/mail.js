@@ -93,6 +93,13 @@ export function ignoreReason({ from, headers, own }) {
   return null;
 }
 
+// A composed message with every line ending as CRLF. nodemailer's composer
+// writes bare LFs, which SMTP converts on the way out but IMAP APPEND (saving to
+// Sent) rejects. latin1 keeps any 8-bit bytes as they are.
+export function crlf(raw) {
+  return Buffer.from(Buffer.from(raw).toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1');
+}
+
 export function replySubject(subject) {
   const s = String(subject || '').trim();
   if (!s) return 'Your Hostr files';

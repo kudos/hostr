@@ -15,10 +15,12 @@ import { openIndex } from './lib/index-db.js';
 import { storeFromEnv } from './lib/store.js';
 import { openRequests, startedAt } from './lib/requests-db.js';
 import { createRequests } from './lib/requests.js';
-import { parseHeaders, addressesIn } from './lib/mail.js';
+import { parseHeaders, addressesIn, crlf } from './lib/mail.js';
 
 const { env } = process;
 const log = (...args) => console.log(new Date().toISOString(), ...args);
+// IMAP errors say "Command failed"; the server's reason is in responseText.
+const why = (err) => [err.message, err.responseText].filter(Boolean).join(': ');
 const MINUTE = 60 * 1000;
 const MAX_ATTACHMENT = 10 * 1024 * 1024;
 
@@ -60,7 +62,7 @@ async function run() {
 
   const mailer = {
     async send(m) {
-      const raw = await new MailComposer({
+      const raw = crlf(await new MailComposer({
         from: { name: env.MAIL_FROM_NAME || 'Hostr', address: own },
         to: m.to,
         replyTo: m.replyTo,
@@ -71,10 +73,10 @@ async function run() {
         references: m.references?.length ? m.references.map((id) => `<${id}>`).join(' ') : undefined,
         attachments: m.attachments,
         headers: { 'Auto-Submitted': m.to === (env.SUPPORT_ADDRESS || 'support@hostr.co') ? 'auto-generated' : 'auto-replied' },
-      }).compile().build();
+      }).compile().build());
       await smtp.sendMail({ envelope: { from: own, to: m.to }, raw });
       if (imap?.usable && sentPath) {
-        await imap.append(sentPath, raw, ['\\Seen']).catch((err) => log(`couldn't save to Sent: ${err.message}`));
+        await imap.append(sentPath, raw, ['\\Seen']).catch((err) => log(`couldn't save to Sent: ${why(err)}`));
       }
     },
   };
@@ -150,7 +152,7 @@ async function run() {
       logger: false,
       maxIdleTime: 4 * MINUTE,
     });
-    client.on('error', (err) => log(`imap: ${err.message}`));
+    client.on('error', (err) => log(`imap: ${why(err)}`));
     const timers = [];
     try {
       const closed = new Promise((resolve) => { client.on('close', resolve); });
@@ -167,7 +169,7 @@ async function run() {
       // minutes in case a notification was missed.
       let queue = Promise.resolve();
       const queueScan = () => {
-        queue = queue.then(() => scan(client)).catch((err) => log(`scan: ${err.message}`));
+        queue = queue.then(() => scan(client)).catch((err) => log(`scan: ${why(err)}`));
       };
       client.on('exists', queueScan);
       timers.push(setInterval(queueScan, 15 * MINUTE));
@@ -178,7 +180,7 @@ async function run() {
       await closed;
       log('imap: connection closed');
     } catch (err) {
-      log(`imap: ${err.message}`);
+      log(`imap: ${why(err)}`);
     } finally {
       timers.forEach(clearInterval);
       imap = null;
