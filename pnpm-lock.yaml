@@ -199,7 +199,7 @@ importers:
         version: 2.12.2
       nodemailer:
         specifier: ^10.6.6
-        version: 10.6.6
+        version: 10.6.7
       pg:
         specifier: ^8.20.0
         version: 8.23.1
@@ -1340,8 +1340,8 @@ packages:
     resolution: {integrity: sha512-kXs9Go0cah0qHVV2v389IXQLdLCeE1xfFtjOAF+iobu0OIoG1pje8At2vMHyaPMiPMnG/LWP50twML21eMcAag==}
     engines: {node: '>= 0.4'}
 
-  nodemailer@10.6.6:
-    resolution: {integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==}
+  nodemailer@10.6.7:
+    resolution: {integrity: sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ==}
     engines: {node: '>=20.0.0'}
 
   object-inspect@1.14.0:
@@ -2974,7 +2974,7 @@ snapshots:
       object.entries: 1.1.9
       semver: 6.3.2
 
-  nodemailer@10.6.6: {}
+  nodemailer@10.6.7: {}
 
   object-inspect@1.14.0: {}
 
