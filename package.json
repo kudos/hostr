@@ -19,7 +19,7 @@
     "@aws-sdk/lib-storage": "^3.940.0",
     "@aws-sdk/s3-request-presigner": "^3.940.0",
     "imapflow": "^2.12.2",
-    "nodemailer": "^10.6.6",
+    "nodemailer": "^11.0.0",
     "pg": "^8.20.0",
     "yazl": "^3.3.1"
   },
