@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Hostr was a file sharing service. It has closed; this repo now holds only:
 
-- `static/`: the closure site. Plain HTML/CSS, uploaded as-is to the `hostr` RustFS bucket. Routing (Traefik IngressRoute and middlewares, the `hostr.co` hosts) lives in the homelab repo under `kubernetes/hostr-archive`.
+- `static/`: the closure site. Plain HTML/CSS, published as-is by `make deploy-site` to nginx on ovh-01 (`ovh-01/kubernetes/hostr` in the homelab repo, which has the routing) and to the `hostr` RustFS bucket, which download.hostr.co shows its pages from (`kubernetes/hostr-archive`).
 - `tools/`: the archive tool used to answer "please send me my files" emails until 31 December 2027.
 
 The old Hono/React application is in git history, tagged `pre-retirement`.

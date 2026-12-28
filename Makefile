@@ -11,6 +11,7 @@ help:
 ARCHIVE_HOST ?= admin@storage-01.balally.cloud
 ARCHIVE_DIR ?= /data/service-storage/hostr/archive
 SITE ?= https://hostr.co
+OVH_KUBECONFIG ?= $(HOME)/.kube/ovh-01.yaml
 
 .PHONY: install
 install: ## Install dependencies
@@ -37,7 +38,9 @@ images: ## Render static/gone.png and the social preview image
 	nix shell nixpkgs#chromium nixpkgs#pngquant -c tools/images/render.sh
 
 .PHONY: deploy-site
-deploy-site: ## Upload static/ to the hostr RustFS bucket
+deploy-site: ## Publish static/ to ovh-01, and to the bucket behind download.hostr.co
+	tar -C static -c . | kubectl --kubeconfig $(OVH_KUBECONFIG) -n hostr exec -i deploy/hostr -- \
+		sh -ec 'rm -rf /tmp/new; mkdir /tmp/new; tar -x -C /tmp/new; test -f /tmp/new/index.html; rm -rf /srv/site/*; cp -R /tmp/new/. /srv/site/'
 	tools/rfs.sh sync --checksum static rfs:hostr
 
 .PHONY: check

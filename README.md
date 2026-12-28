@@ -10,7 +10,7 @@ The application's code is still in the git history; the last version is tagged `
 
 ## What's here
 
-- **`static/`**: the closure site, served from the `hostr` RustFS bucket (routing lives in the homelab repo, `kubernetes/hostr-archive`).
+- **`static/`**: the closure site, served by nginx on ovh-01 (`ovh-01/kubernetes/hostr` in the homelab repo). Archive downloads, on download.hostr.co, still come from home (`kubernetes/hostr-archive`), which shows the same pages from a copy in the `hostr` RustFS bucket.
   - `index.html`: the notice, at `/`.
   - `404.html`: the notice for every other page and file link.
   - `gone.png`: shown in place of hotlinked images.
@@ -73,7 +73,7 @@ make store-credentials   # one-time: s3.env -> Bitwarden -> cluster Secret (asks
 make sync-credentials    # after changing them in Bitwarden: cluster Secret -> s3.env
 ```
 
-`make deploy-site` uses the RustFS root key, read from the cluster when it runs.
+`make deploy-site` publishes to both. It needs `~/.kube/ovh-01.yaml`, and uses the RustFS root key, read from the cluster at home when it runs.
 
 ## The site
 

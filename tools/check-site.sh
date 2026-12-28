@@ -37,8 +37,9 @@ check 'font'                      /assets/fonts/lato-300.woff2  200 font/woff2
 check 'favicon'                   /favicon.ico                  200 image/
 check 'robots.txt'                /robots.txt                   200 text/plain
 check 'missing asset'             /assets/nope.css              404 text/html
+check 'old archive link'          '/archive/x/x.zip?a=1'        302 text/html
 # The archive bucket is private, so RustFS can only say 403 for these.
-check 'unknown archive'           /archive/00000000000000000000000000000000/x.zip 403 text/html 'This link no longer works'
+check 'unknown archive'           https://download.hostr.co/archive/00000000000000000000000000000000/x.zip 403 text/html 'This link no longer works'
 
 for path in '//' '/?list-type=2' '/assets/' '/%2F'; do
   if curl -s "$BASE$path" | grep -q ListBucketResult; then
