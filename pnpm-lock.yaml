@@ -193,7 +193,7 @@ importers:
         version: 3.1199.0
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.940.0
-        version: 3.1198.0
+        version: 3.1199.0
       imapflow:
         specifier: ^2.12.2
         version: 2.15.3
@@ -336,8 +336,8 @@ packages:
     resolution: {integrity: sha512-FTEoawn0g4yDD3GOn0QV3i4MnpoIrDdEYpq67hzNZ/xdd2c9q0IMWvvOF4zRigHttJIrU+NQL92lhVT+vRYUNw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/s3-request-presigner@3.1198.0':
-    resolution: {integrity: sha512-O1jeB3+jB9jEmoWpwC0hkNHLA/mtECgIc39vrPNnlEppHbMq7qbomRLrw2aoTW0SQpuhIoel0mtr+/v7P926JQ==}
+  '@aws-sdk/s3-request-presigner@3.1199.0':
+    resolution: {integrity: sha512-H1ymUevND3QBI7QfPlaks5xXtDirEymIbqZyzLNBUIXmDy7/lj2QeyhmhfcllO3VVq2lmSS3TkuStn4HJpR+Ug==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/signature-v4-multi-region@3.996.54':
@@ -2077,10 +2077,10 @@ snapshots:
       '@smithy/types': 4.22.0
       tslib: 2.9.1
 
-  '@aws-sdk/s3-request-presigner@3.1198.0':
+  '@aws-sdk/s3-request-presigner@3.1199.0':
     dependencies:
-      '@aws-sdk/core': 3.982.3
-      '@aws-sdk/signature-v4-multi-region': 3.996.54
+      '@aws-sdk/core': 3.982.4
+      '@aws-sdk/signature-v4-multi-region': 3.996.55
       '@aws-sdk/types': 3.975.3
       '@smithy/core': 3.44.0
       '@smithy/types': 4.22.0
